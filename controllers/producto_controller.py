@@ -175,21 +175,29 @@ async def get_productos_filtrados(
     nombre: Optional[str] = Query(None),
     estatus: Optional[int] = Query(None),
     codigo_externo: Optional[str] = Query(None),
+    valores: list[int] = Query([]),
     db: AsyncSession = Depends(get_db)
 ):
     try:
         query = select(Productos)
 
         if codigo:
-            query = query.where(Productos.codigo == codigo)
+            # coincidencia parcial en el codigo interno o en el externo
+            patron = f"%{codigo.strip()}%"
+            query = query.where(or_(Productos.codigo.ilike(patron), Productos.codigo_externo.ilike(patron)))
         if nombre:
             query = query.where(Productos.nombre.ilike(f"%{nombre}%"))
         if estatus:
             query = query.where(Productos.estatus == estatus)
         if codigo_externo:
             query = query.where(Productos.codigo_externo == codigo_externo)
+        # un valor por atributo: el producto debe tener todos los elegidos
+        for valor_id in dict.fromkeys(valores):
+            query = query.where(exists().where(
+                ProductoAtributo.producto_id == Productos.id, ProductoAtributo.atributovalor_id == valor_id
+            ))
 
-        result = await db.execute(query)
+        result = await db.execute(query.order_by(Productos.nombre, Productos.id))
         productos = result.scalars().all()
 
         if not productos:

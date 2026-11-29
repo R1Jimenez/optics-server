@@ -1,4 +1,4 @@
-from sqlalchemy import ARRAY, Column, Integer, String, Boolean, DateTime
+from sqlalchemy import ARRAY, Column, Integer, String, Boolean, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from database.database import Base
 from pydantic import BaseModel, EmailStr
@@ -14,7 +14,7 @@ class User(Base):
     usuario = Column(String(50), unique=True, index=True, nullable=False)
     email = Column(String(255), unique=True, index=True, nullable=False)
     telefono = Column(String(30), nullable=False)
-    Sucursal = Column(Integer, nullable=False)
+    Sucursal = Column(Integer, ForeignKey("sucursales.id", name="fk_users_sucursal"), nullable=False)
     sucursal_acces = Column(ARRAY(Integer), default=list, nullable=False)
     roles = Column(ARRAY(Integer), default=list, nullable=False)
     hashed_password = Column(String(255), nullable=False)

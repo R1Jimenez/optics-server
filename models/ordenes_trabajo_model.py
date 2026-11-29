@@ -17,7 +17,7 @@ class OrdenesTrabajo(Base):
     usuario_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     id_cliente = Column(Integer, ForeignKey("clientes.id"), nullable=False)
     id_paciente = Column(Integer, ForeignKey("pacientes.id"), nullable=True)
-    id_cotizacion = Column(Integer, ForeignKey("Cotizaciones.id"), nullable=True)
+    id_cotizacion = Column(Integer, ForeignKey("Cotizaciones.id", name="fk_ordenes_trabajo_cotizacion", ondelete="SET NULL"), nullable=True)
 
     sucursal = relationship("Sucursal", backref="ordenes_trabajo")
     usuario = relationship("User", backref="ordenes_trabajo")

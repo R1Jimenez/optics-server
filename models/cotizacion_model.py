@@ -4,6 +4,7 @@ from database.database import Base
 from pydantic import BaseModel
 from decimal import Decimal
 from datetime import datetime
+from typing import Literal
 from models.clientes_model import ClienteOut
 
 
@@ -19,13 +20,16 @@ class Cotizaciones(Base):
     plazo = Column(Integer, ForeignKey("plazo.id"), nullable=False)
     pago_inicial = Column(Numeric(10, 2), nullable=False)
     pago_restante = Column(Numeric(10, 2), nullable=False)
-    fecha = Column(DateTime, default=datetime.utcnow)
+    fecha = Column(DateTime, nullable=False, default=datetime.utcnow)
     promesa_entrega = Column(DateTime, nullable=True)
     vencimiento = Column(DateTime, nullable=True)
     total_normal = Column(Numeric(10, 2), nullable=False)
     total_venta = Column(Numeric(10, 2), nullable=False)
-    active = Column(Boolean, default=True)
+    active = Column(Boolean, nullable=False, default=True, server_default="true")
     promocion_id = Column(Integer, ForeignKey("promociones.id"), nullable=True)
+    # descuento que eligio el vendedor cuando el cliente tiene descuento y aplica una promocion
+    # ("promocion" | "ambos"); null = regla de la promocion (acumulativa suma, si no el mayor)
+    descuento_elegido = Column(String(10), nullable=True)
     # cobro de caja que liquido el pago inicial; null = pendiente de cobro
     pago_inicial_pago_id = Column(Integer, ForeignKey("pagos.id"), nullable=True, index=True)
     # se marca al imprimir el ticket de liquidacion desde Cobrar > Liquidaciones
@@ -50,8 +54,8 @@ class CotizacionDetalle(Base):
     cantidad = Column(Integer, nullable=False, default=1)
     precio_unitario = Column(Numeric(10, 2), nullable=False)
     subtotal = Column(Numeric(10, 2), nullable=False)
-    # descuento total aplicado al renglon (tipo de cliente y/o promocion); null en ventas anteriores a promociones
-    descuento_porcentaje = Column(Numeric(5, 2), nullable=True)
+    # descuento total aplicado al renglon (tipo de cliente y/o promocion)
+    descuento_porcentaje = Column(Numeric(5, 2), nullable=False, default=0)
 
     producto = relationship("Productos")
 
@@ -84,6 +88,7 @@ class CotizacionCreate(BaseModel):
     promesa_entrega: datetime | None = None
     productos: list[CotizacionDetalleCreate]
     promocion_id: int | None = None
+    descuento_elegido: Literal["cliente", "promocion", "ambos"] | None = None
 
 
 class CotizacionUpdate(BaseModel):
@@ -115,6 +120,7 @@ class CotizacionOut(BaseModel):
     total_venta: Decimal
     active: bool
     promocion_id: int | None = None
+    descuento_elegido: str | None = None
     detalles: list[CotizacionDetalleOut]
 
     class Config:

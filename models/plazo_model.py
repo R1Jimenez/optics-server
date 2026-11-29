@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Numeric
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Numeric, ForeignKey
 from sqlalchemy.orm import relationship
 from database.database import Base
 from pydantic import BaseModel
@@ -8,7 +8,7 @@ class Plazo(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     plazo = Column(String(100), nullable=False)
-    tipo_venta_id = Column(Integer, nullable=False) 
+    tipo_venta_id = Column(Integer, ForeignKey("tipo_venta.id", name="fk_plazo_tipo_venta"), nullable=False)
 
 class PlazoCreate(BaseModel):
     plazo: str

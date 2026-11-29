@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from database.database import Base
 from pydantic import BaseModel, EmailStr
@@ -23,7 +23,7 @@ class Paciente(Base):
     cefaleas = Column(Boolean, default=False, nullable=True)
     princip_defi_visual = Column(String(255), nullable=True)
     otros = Column(String(255), nullable=True)
-    cliente_id = Column(Integer, nullable=True)
+    cliente_id = Column(Integer, ForeignKey("clientes.id", name="fk_pacientes_cliente"), nullable=True)
 
 class PacienteCreate(BaseModel):
     nombres: str

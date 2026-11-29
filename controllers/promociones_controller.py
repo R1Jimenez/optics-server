@@ -114,12 +114,15 @@ def producto_elegible(cond: dict[str, set[int]], producto_id: int, valores_produ
     return True
 
 
-def porcentaje_descuento(pct_cliente, pct_promocion, acumulativa: bool, elegible: bool) -> Decimal:
-    """Acumulativa: se suma al descuento del tipo de cliente (tope 100). No acumulativa: se aplica el mayor de los dos."""
+def porcentaje_descuento(pct_cliente, pct_promocion, acumulativa: bool, elegible: bool, eleccion: str | None = None) -> Decimal:
+    """Sin eleccion: acumulativa suma al descuento del tipo de cliente (tope 100), no acumulativa aplica el mayor.
+    Con eleccion del vendedor: "promocion" aplica solo el de la promocion, "ambos" los suma."""
     pct_cliente = Decimal(pct_cliente)
     if pct_promocion is None or not elegible:
         return pct_cliente
-    if acumulativa:
+    if eleccion == "promocion":
+        return Decimal(pct_promocion)
+    if acumulativa or eleccion == "ambos":
         return min(Decimal("100"), pct_cliente + Decimal(pct_promocion))
     return max(pct_cliente, Decimal(pct_promocion))
 

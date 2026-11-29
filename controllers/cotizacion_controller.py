@@ -67,7 +67,7 @@ async def _precios(db: AsyncSession, sucursal_id: int, producto_ids) -> dict[int
     return {p.producto: p for p in result.scalars().all()}
 
 
-async def _aplicar_descuentos(db: AsyncSession, detalles, pct_cliente, promocion, cond) -> Decimal:
+async def _aplicar_descuentos(db: AsyncSession, detalles, pct_cliente, promocion, cond, eleccion: str | None = None) -> Decimal:
     """Asigna descuento_porcentaje a cada renglon (tipo de cliente + promocion) y devuelve el total de la venta."""
     valores: dict[int, set[int]] = {}
     if cond and cond["atributos_valores"]:
@@ -85,7 +85,8 @@ async def _aplicar_descuentos(db: AsyncSession, detalles, pct_cliente, promocion
             pct_cliente,
             promocion.descuento if promocion else None,
             bool(promocion and promocion.acumulativa),
-            elegible
+            elegible,
+            eleccion
         )
         d.descuento_porcentaje = pct
         total += Decimal(d.subtotal) * (Decimal("100") - pct) / Decimal("100")
@@ -118,11 +119,17 @@ async def create_cotizacion(
             raise HTTPException(status_code=404, detail="Plazo no encontrado")
 
         promocion = cond = None
+        eleccion = cotizacion.descuento_elegido
+        if eleccion == "cliente":
+            # el vendedor prefirio el descuento del tipo de cliente: la promocion no se aplica
+            cotizacion.promocion_id = None
         if cotizacion.promocion_id is not None:
             promocion, cond = await obtener_promocion_aplicable(
                 db, cotizacion.promocion_id, cotizacion.sucursal_id, cotizacion.tipo_venta,
                 cotizacion.plazo, cotizacion.id_cliente
             )
+            if eleccion == "ambos" and not promocion.acumulativa:
+                raise HTTPException(status_code=400, detail="La promocion no es acumulativa: no se puede sumar al descuento del tipo de cliente")
 
         detalles = []
         movimientos = []
@@ -135,6 +142,11 @@ async def create_cotizacion(
 
         for item in cotizacion.productos:
             inventario = inventarios.get(item.producto_id)
+            if inventario is not None and not inventario.activo:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"El producto {item.producto_id} esta inactivo en la sucursal {cotizacion.sucursal_id}"
+                )
             if not inventario or inventario.existencia_actual < item.cantidad:
                 raise HTTPException(
                     status_code=400,
@@ -171,7 +183,7 @@ async def create_cotizacion(
                 usuario_id=current_user["id"]
             ))
 
-        total_venta = await _aplicar_descuentos(db, detalles, tipo_cliente.porcentaje_descuento, promocion, cond)
+        total_venta = await _aplicar_descuentos(db, detalles, tipo_cliente.porcentaje_descuento, promocion, cond, eleccion)
         pago_restante = total_venta - cotizacion.pago_inicial
 
         fecha_actual = datetime.utcnow()
@@ -184,6 +196,7 @@ async def create_cotizacion(
             tipo_venta=cotizacion.tipo_venta,
             plazo=cotizacion.plazo,
             promocion_id=cotizacion.promocion_id,
+            descuento_elegido=eleccion if promocion else None,
             pago_inicial=cotizacion.pago_inicial,
             pago_restante=pago_restante,
             fecha=fecha_actual,
@@ -512,7 +525,9 @@ async def update_cotizacion(
             # la promocion se valido al vender; al modificar solo se vuelve a aplicar
             promocion = await cargar_promocion(db, cotizacion.promocion_id)
             cond = condiciones_por_categoria(promocion)
-        total_venta = await _aplicar_descuentos(db, detalles, tipo_cliente.porcentaje_descuento, promocion, cond)
+        total_venta = await _aplicar_descuentos(
+            db, detalles, tipo_cliente.porcentaje_descuento, promocion, cond, cotizacion.descuento_elegido
+        )
         pago_inicial = cotizacion_update.pago_inicial if cotizacion_update.pago_inicial is not None else cotizacion.pago_inicial
         abonado_result = await db.execute(
             select(func.coalesce(func.sum(Abonos.monto), 0)).where(Abonos.cotizacion_id == cotizacion.id)

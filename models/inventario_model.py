@@ -1,6 +1,6 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey, UniqueConstraint
 from database.database import Base
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime
 
 TIPO_INVENTARIO_INICIAL = "Inventario Inicial"
@@ -34,10 +34,12 @@ class InventarioSucursal(Base):
     __tablename__ = "inventario_sucursal"
 
     id = Column(Integer, primary_key=True, index=True)
-    sucursal_id = Column(Integer, nullable=False)
-    producto_id = Column(Integer, nullable=False)
+    sucursal_id = Column(Integer, ForeignKey("sucursales.id", name="fk_inventario_sucursal_sucursal"), nullable=False)
+    producto_id = Column(Integer, ForeignKey("productos.id", name="fk_inventario_sucursal_producto"), nullable=False)
     existencia_actual = Column(Integer, nullable=False, default=0)
     punto_reorden = Column(Integer, nullable=False, default=0)
+    # inactivo: el producto no se vende ni se busca en la sucursal, pero conserva su historial
+    activo = Column(Boolean, nullable=False, default=True, server_default="true")
 
     __table_args__ = (
         UniqueConstraint('sucursal_id', 'producto_id', name='uq_sucursal_producto_inventario'),
@@ -70,6 +72,7 @@ class InventarioSucursalOut(BaseModel):
     producto_id: int
     existencia_actual: int
     punto_reorden: int
+    activo: bool = True
 
     class Config:
         from_attributes = True
@@ -131,3 +134,42 @@ class ProductoInventarioOut(BaseModel):
 
 class ProductoBusquedaOut(ProductoInventarioOut):
     codigo_externo: str
+
+
+class InventarioEdicionOut(BaseModel):
+    """Renglon producto x sucursal; existe=False si el producto aun no tiene inventario en la sucursal."""
+    sucursal_id: int
+    sucursal: str
+    producto_id: int
+    codigo: str
+    producto: str
+    existe: bool
+    punto_reorden: int
+    existencia_actual: int
+    activo: bool
+
+
+class InventarioEdicionPaginaOut(BaseModel):
+    total: int
+    pagina: int
+    por_pagina: int
+    items: list[InventarioEdicionOut]
+
+
+class InventarioCambio(BaseModel):
+    sucursal_id: int
+    producto_id: int
+    punto_reorden: int | None = Field(None, ge=0)
+    entrada: int = Field(0, ge=0)
+    merma: int = Field(0, ge=0)
+    activo: bool | None = None
+
+
+class InventarioEdicionGuardar(BaseModel):
+    cambios: list[InventarioCambio] = Field(min_length=1, max_length=500)
+
+
+class InventarioEdicionResultado(BaseModel):
+    actualizados: int
+    creados: int
+    movimientos: int

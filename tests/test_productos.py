@@ -42,8 +42,21 @@ async def test_crea_con_valores_elegidos_y_el_menor_por_omision(db, catalogo):
     todos = {x.id: x for x in await api.get_all_productos(db)}
     assert todos[p.id].atributos_seleccionados[c["marca"]] == c["rayban"]
 
-    filtrados = await api.get_productos_filtrados(None, None, None, "EXT-PRUEBA-ARMADO", db)
+    filtrados = await api.get_productos_filtrados(
+        codigo=None, nombre=None, estatus=None, codigo_externo="EXT-PRUEBA-ARMADO", valores=[], db=db
+    )
     assert [x.atributos_seleccionados[c["marca"]] for x in filtrados] == [c["rayban"]]
+
+    # codigo parcial y valores de atributo (todos los elegidos)
+    por_atributo = await api.get_productos_filtrados(
+        codigo="EXT-PRUEBA-ARM", nombre=None, estatus=None, codigo_externo=None, valores=[c["rayban"], c["negro"]], db=db
+    )
+    assert [x.id for x in por_atributo] == [p.id]
+    with pytest.raises(HTTPException) as exc:
+        await api.get_productos_filtrados(
+            codigo=None, nombre=None, estatus=None, codigo_externo=None, valores=[c["oakley"]], db=db
+        )
+    assert exc.value.status_code == 404
 
     actualizado = await api.update_producto(p.id, _producto({c["marca"]: c["oakley"]}), db)
     assert "PRUEBA Oakley" in actualizado.nombre and actualizado.atributos_seleccionados[c["marca"]] == c["oakley"]

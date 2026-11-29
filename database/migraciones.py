@@ -7,6 +7,7 @@ MIGRACIONES = [
     "ALTER TABLE inventario_movimiento ADD COLUMN IF NOT EXISTS referencia VARCHAR(100)",
     "ALTER TABLE inventario_movimiento ADD COLUMN IF NOT EXISTS usuario_id INTEGER REFERENCES users(id)",
     'ALTER TABLE "Cotizaciones" ADD COLUMN IF NOT EXISTS promocion_id INTEGER REFERENCES promociones(id)',
+    'ALTER TABLE "Cotizaciones" ADD COLUMN IF NOT EXISTS descuento_elegido VARCHAR(10)',
     'ALTER TABLE "CotizacionDetalle" ADD COLUMN IF NOT EXISTS descuento_porcentaje NUMERIC(5, 2)',
     'ALTER TABLE "Cotizaciones" ADD COLUMN IF NOT EXISTS pago_inicial_pago_id INTEGER REFERENCES pagos(id)',
     'CREATE INDEX IF NOT EXISTS "ix_Cotizaciones_pago_inicial_pago_id" ON "Cotizaciones" (pago_inicial_pago_id)',
@@ -29,6 +30,7 @@ MIGRACIONES = [
     "CREATE INDEX IF NOT EXISTS ix_info_referencial_paciente_id ON info_referencial (paciente_id)",
     "CREATE INDEX IF NOT EXISTS ix_ordenes_trabajo_sucursal_id ON ordenes_trabajo (sucursal_id)",
     'ALTER TABLE "Cotizaciones" ADD COLUMN IF NOT EXISTS liquidacion_impresa BOOLEAN NOT NULL DEFAULT false',
+    "ALTER TABLE inventario_sucursal ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT true",
 ]
 
 

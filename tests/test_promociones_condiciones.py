@@ -86,6 +86,16 @@ def test_porcentaje_descuento(cliente, promo, acumulativa, elegible, esperado):
     assert api.porcentaje_descuento(cliente, promo, acumulativa, elegible) == Decimal(esperado)
 
 
+@pytest.mark.parametrize("cliente, promo, acumulativa, elegible, eleccion, esperado", [
+    (25, 20, False, True, "promocion", 20),  # el vendedor prefiere la promocion aunque sea menor
+    (10, 20, True, True, "promocion", 20),   # elegir la promocion no suma aunque sea acumulativa
+    (10, 20, True, True, "ambos", 30),
+    (10, 20, False, False, "promocion", 10),  # producto no elegible conserva el del cliente
+])
+def test_porcentaje_descuento_elegido(cliente, promo, acumulativa, elegible, eleccion, esperado):
+    assert api.porcentaje_descuento(cliente, promo, acumulativa, elegible, eleccion) == Decimal(esperado)
+
+
 # ---------- Integracion (transaccion revertida, ver conftest) ----------
 
 @pytest.fixture
@@ -128,10 +138,11 @@ def _promo(v, **extra):
     return PromocionCreate(**datos)
 
 
-def _cotizacion(v, promocion_id):
+def _cotizacion(v, promocion_id, descuento_elegido=None):
     return CotizacionCreate(
         sucursal_id=v["origen"].id, usuario_id=v["usuario"]["id"], id_cliente=v["cliente"], id_paciente=v["paciente"],
         tipo_venta=v["tipo_venta"], plazo=v["plazo"], pago_inicial=Decimal("0"), promocion_id=promocion_id,
+        descuento_elegido=descuento_elegido,
         productos=[CotizacionDetalleCreate(producto_id=v["p1"].id, cantidad=1), CotizacionDetalleCreate(producto_id=v["p2"].id, cantidad=1)],
     )
 
@@ -233,3 +244,29 @@ async def test_cotizacion_sin_promocion_conserva_descuento_de_cliente(db, venta)
     cot = await create_cotizacion(_cotizacion(v, None), db, v["usuario"])
     assert cot.total_venta == Decimal("270.00")
     assert all(d.descuento_porcentaje == Decimal(10) for d in cot.detalles)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("acumulativa, eleccion, pct_p1, promocion_guardada", [
+    (False, "cliente", 10, False),   # descuento del tipo de cliente: la promocion no se guarda
+    (True, "promocion", 20, True),    # solo la promocion, sin sumar el del cliente
+    (True, "ambos", 30, True),
+])
+async def test_cotizacion_respeta_descuento_elegido(db, venta, acumulativa, eleccion, pct_p1, promocion_guardada):
+    v = venta
+    promo = await api.crear_promocion(_promo(v, acumulativa=acumulativa, productos=[v["p1"].id]), db, v["usuario"])
+    cot = await create_cotizacion(_cotizacion(v, promo.id, eleccion), db, v["usuario"])
+
+    pcts = {d.producto_id: d.descuento_porcentaje for d in cot.detalles}
+    assert pcts == {v["p1"].id: Decimal(pct_p1), v["p2"].id: Decimal(10)}
+    assert cot.promocion_id == (promo.id if promocion_guardada else None)
+    assert cot.descuento_elegido == (eleccion if promocion_guardada else None)
+
+
+@pytest.mark.anyio
+async def test_cotizacion_rechaza_sumar_promocion_no_acumulativa(db, venta):
+    v = venta
+    promo = await api.crear_promocion(_promo(v, acumulativa=False), db, v["usuario"])
+    with pytest.raises(HTTPException) as exc:
+        await create_cotizacion(_cotizacion(v, promo.id, "ambos"), db, v["usuario"])
+    assert exc.value.status_code == 400
