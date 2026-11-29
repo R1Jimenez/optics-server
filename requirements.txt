@@ -1,0 +1,38 @@
+# Backend Visual Optics - dependencias directas con version fija.
+2
+# Versiones tomadas del venv que funciona (Python 3.10.12, Linux).
+3
+# En Windows usa Python 3.10 a 3.13 (asyncpg 0.30.0 no trae instalador para 3.14).
+4
+
+5
+
+
+fastapi==0.121.2
+6
+starlette==0.49.3
+7
+pydantic==2.12.4
+8
+pydantic-settings==2.12.0
+9
+email-validator==2.3.0
+10
+uvicorn==0.38.0
+11
+
+12
+sqlalchemy==2.0.44
+13
+asyncpg==0.30.0
+14
+
+15
+python-jose==3.5.0
+16
+passlib==1.7.4
+17
+# passlib no funciona con bcrypt 5 o superior: no subir esta version.
+18
+bcrypt==4.0.1
+19
