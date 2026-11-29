@@ -1,0 +1,10 @@
+# Dependencias solo para correr las pruebas (pytest).
+2
+-r requirements.txt
+3
+
+
+pytest==9.1.1
+4
+httpx==0.28.1
+5
