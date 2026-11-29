@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from database.database import Base
 from pydantic import BaseModel, EmailStr
@@ -20,7 +20,7 @@ class Cliente(Base):
     telefono = Column(String(30), nullable=False)
     email = Column(String(255), unique=True, index=True, nullable=False)
     contacto = Column(String(100), nullable=False)
-    tipocliente = Column(Integer, nullable=True)
+    tipocliente = Column(Integer, ForeignKey("tipo_cliente.id", name="fk_clientes_tipo_cliente"), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     

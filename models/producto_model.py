@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Numeric
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Numeric, ForeignKey
 from sqlalchemy.orm import relationship
 from database.database import Base
 from pydantic import BaseModel
@@ -31,9 +31,9 @@ class ProductoAtributo(Base):
     __tablename__ = "producto_atributos"
 
     id = Column(Integer, primary_key=True, index=True)
-    producto_id = Column(Integer, nullable=False)
-    atributo_id = Column(Integer, nullable=False)
-    atributovalor_id = Column(Integer, nullable=False)
+    producto_id = Column(Integer, ForeignKey("productos.id", name="fk_producto_atributos_producto", ondelete="CASCADE"), nullable=False)
+    atributo_id = Column(Integer, ForeignKey("atributos.id", name="fk_producto_atributos_atributo"), nullable=False)
+    atributovalor_id = Column(Integer, ForeignKey("atributosvalores.id", name="fk_producto_atributos_valor"), nullable=False)
 
 class ProductOut(BaseModel):
     id: int

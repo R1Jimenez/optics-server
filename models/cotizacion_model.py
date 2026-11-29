@@ -4,6 +4,8 @@ from database.database import Base
 from pydantic import BaseModel
 from decimal import Decimal
 from datetime import datetime
+from typing import Literal
+from models.clientes_model import ClienteOut
 
 
 class Cotizaciones(Base):
@@ -18,12 +20,20 @@ class Cotizaciones(Base):
     plazo = Column(Integer, ForeignKey("plazo.id"), nullable=False)
     pago_inicial = Column(Numeric(10, 2), nullable=False)
     pago_restante = Column(Numeric(10, 2), nullable=False)
-    fecha = Column(DateTime, default=datetime.utcnow)
+    fecha = Column(DateTime, nullable=False, default=datetime.utcnow)
     promesa_entrega = Column(DateTime, nullable=True)
     vencimiento = Column(DateTime, nullable=True)
     total_normal = Column(Numeric(10, 2), nullable=False)
     total_venta = Column(Numeric(10, 2), nullable=False)
-    active = Column(Boolean, default=True)
+    active = Column(Boolean, nullable=False, default=True, server_default="true")
+    promocion_id = Column(Integer, ForeignKey("promociones.id"), nullable=True)
+    # descuento que eligio el vendedor cuando el cliente tiene descuento y aplica una promocion
+    # ("promocion" | "ambos"); null = regla de la promocion (acumulativa suma, si no el mayor)
+    descuento_elegido = Column(String(10), nullable=True)
+    # cobro de caja que liquido el pago inicial; null = pendiente de cobro
+    pago_inicial_pago_id = Column(Integer, ForeignKey("pagos.id"), nullable=True, index=True)
+    # se marca al imprimir el ticket de liquidacion desde Cobrar > Liquidaciones
+    liquidacion_impresa = Column(Boolean, nullable=False, default=False, server_default="false")
 
     sucursal = relationship("Sucursal", backref="cotizaciones")
     usuario = relationship("User", backref="cotizaciones")
@@ -44,6 +54,8 @@ class CotizacionDetalle(Base):
     cantidad = Column(Integer, nullable=False, default=1)
     precio_unitario = Column(Numeric(10, 2), nullable=False)
     subtotal = Column(Numeric(10, 2), nullable=False)
+    # descuento total aplicado al renglon (tipo de cliente y/o promocion)
+    descuento_porcentaje = Column(Numeric(5, 2), nullable=False, default=0)
 
     producto = relationship("Productos")
 
@@ -59,6 +71,7 @@ class CotizacionDetalleOut(BaseModel):
     cantidad: int
     precio_unitario: Decimal
     subtotal: Decimal
+    descuento_porcentaje: Decimal | None = None
 
     class Config:
         from_attributes = True
@@ -74,6 +87,8 @@ class CotizacionCreate(BaseModel):
     pago_inicial: Decimal
     promesa_entrega: datetime | None = None
     productos: list[CotizacionDetalleCreate]
+    promocion_id: int | None = None
+    descuento_elegido: Literal["cliente", "promocion", "ambos"] | None = None
 
 
 class CotizacionUpdate(BaseModel):
@@ -104,7 +119,61 @@ class CotizacionOut(BaseModel):
     total_normal: Decimal
     total_venta: Decimal
     active: bool
+    promocion_id: int | None = None
+    descuento_elegido: str | None = None
     detalles: list[CotizacionDetalleOut]
 
     class Config:
         from_attributes = True
+
+
+class CotizacionEnEsperaOut(BaseModel):
+    id: int
+    fecha: datetime
+    cliente: ClienteOut
+
+    class Config:
+        from_attributes = True
+
+
+class TicketResumenOut(BaseModel):
+    id: int
+    fecha: datetime
+    cliente: str
+    importe: Decimal
+
+
+class TicketsPaginaOut(BaseModel):
+    total: int
+    pagina: int
+    por_pagina: int
+    items: list[TicketResumenOut]
+
+
+class TicketItemOut(BaseModel):
+    cantidad: int
+    nombre: str
+    precio_unitario: Decimal
+    descuento_porcentaje: Decimal
+
+
+class TicketOut(BaseModel):
+    """Datos necesarios para reimprimir el ticket de una venta tal como se emitio."""
+    folio: int
+    fecha: datetime
+    sucursal: str
+    vendedor: str
+    cliente_nombre: str
+    cliente_direccion: str
+    cliente_telefono: str
+    tipo_cliente: str | None = None
+    paciente: str | None = None
+    plazo: str | None = None
+    promocion: str | None = None
+    items: list[TicketItemOut]
+    total_normal: Decimal
+    total_venta: Decimal
+    descuento_porcentaje: Decimal
+    pago_inicial: Decimal
+    pago_restante: Decimal
+    promesa_entrega: datetime | None = None
